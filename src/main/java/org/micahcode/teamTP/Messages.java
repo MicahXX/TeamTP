@@ -12,7 +12,8 @@ public final class Messages {
     }
 
     public void send(CommandSender sender, String key, Object... replacements) {
-        String message = config.getString("messages." + key, key);
+        String message = config.getString("messages." + key);
+        if (message == null) message = key;
         if (message.isEmpty()) return;
         message = config.getString("messages.prefix", "") + message;
         for (int index = 0; index < replacements.length; index += 2) {
