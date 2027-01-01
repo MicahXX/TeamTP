@@ -29,6 +29,9 @@ distribution:
   exempt-permission: team.exempt
   skip-spectators: true
 
+  # Give players who join without a team the team with the fewest online players
+  assign-on-join: false
+
   # If they should get a message when they get a team assigned
   notify-players: true
 
@@ -42,6 +45,10 @@ performance:
 # Respawns a player to their set spawn point of their team after death
 respawn:
   at-team-spawn: true
+
+pvp:
+  # false stops players of the same team from hurting each other
+  friendly-fire: true
 
 # modify the tp
 teleport:
@@ -64,6 +71,14 @@ messages:
     &b/team cancel &7- stop queued work; active requests can still finish
     &b/team reload &7- validate and reload settings/spawns
     &7If /team conflicts with vanilla or another plugin, use /teamtp.
+  help-more: |-
+    &b/team tphere <team|all> [world x y z [yaw pitch]] &7- teleport without changing spawns
+    &b/team set <player> <team> &7- put one player in a team
+    &b/team remove <player> &7- take a player out of their team
+  set: '&a{player} is now in {team}&a.'
+  removed: '&a{player} is no longer in a team.'
+  set-failed: '&cCould not save the team of {player}. Check the console.'
+  spawn-unsafe: '&eNo safe landing spot here, /team tp would fail. Build a flat floor with two air blocks above it.'
   busy: '&eA job is active. Use /team status or /team cancel and wait for it to finish.'
   idle: '&7No job is active.'
   started: '&eStarting {job}: {count} work items.'

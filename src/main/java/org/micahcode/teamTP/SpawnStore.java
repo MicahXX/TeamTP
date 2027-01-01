@@ -18,6 +18,10 @@ public final class SpawnStore {
         if (Files.exists(file)) data.load(file.toFile());
     }
 
+    public boolean missing(Team team) {
+        return !data.isConfigurationSection("teams." + team.id());
+    }
+
     public Location get(Team team) {
         String path = "teams." + team.id();
         if (!data.isConfigurationSection(path)) throw new IllegalArgumentException("No spawn set for " + team.id() + ".");
