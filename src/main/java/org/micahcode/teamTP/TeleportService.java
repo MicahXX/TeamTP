@@ -42,7 +42,14 @@ public final class TeleportService implements AutoCloseable {
         int skipped = 0;
         for (Player player : Bukkit.getOnlinePlayers()) {
             if (!Participant.eligible(player, settings)) { skipped++; continue; }
-            Optional<Team> team = teams.membership(player, settings);
+            Optional<Team> team;
+            try {
+                team = teams.membership(player, settings);
+            } catch (IllegalArgumentException error) {
+                plugin.getLogger().warning("Not teleporting " + player.getName() + ": " + error.getMessage());
+                skipped++;
+                continue;
+            }
             if (team.isEmpty() || (selected != null && !selected.equals(team.get()))) { skipped++; continue; }
             participants.add(new Participant(player, team.get()));
         }

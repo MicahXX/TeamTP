@@ -38,23 +38,30 @@ public final class LuckPermsTeams {
     }
 
     public CompletableFuture<Boolean> assign(Player player, Team team, Settings settings) {
+        return replace(player, InheritanceNode.builder(team.group()).build(), settings);
+    }
+
+    public CompletableFuture<Boolean> remove(Player player, Settings settings) {
+        return replace(player, null, settings);
+    }
+
+    private CompletableFuture<Boolean> replace(Player player, InheritanceNode replacement, Settings settings) {
         User user = api.getUserManager().getUser(player.getUniqueId());
         if (user == null) return CompletableFuture.failedFuture(new IllegalStateException("LuckPerms user not loaded."));
         List<Node> previous = user.getNodes().stream().filter(node -> isTeamNode(node, settings)).toList();
-        InheritanceNode replacement = InheritanceNode.builder(team.group()).build();
         try {
             user.data().clear(node -> isTeamNode(node, settings));
-            user.data().add(replacement);
+            if (replacement != null) user.data().add(replacement);
             return api.getUserManager().saveUser(user).handle((ignored, error) -> {
                 if (error != null) {
-                    user.data().remove(replacement);
+                    if (replacement != null) user.data().remove(replacement);
                     previous.forEach(user.data()::add);
                     throw new java.util.concurrent.CompletionException(error);
                 }
                 return true;
             });
         } catch (RuntimeException error) {
-            user.data().remove(replacement);
+            if (replacement != null) user.data().remove(replacement);
             previous.forEach(user.data()::add);
             return CompletableFuture.failedFuture(error);
         }

@@ -14,6 +14,11 @@ public final class SafeDestinations implements AutoCloseable {
             Material.SOUL_CAMPFIRE, Material.SWEET_BERRY_BUSH, Material.POWDER_SNOW,
             Material.WITHER_ROSE, Material.POINTED_DRIPSTONE, Material.NETHER_PORTAL,
             Material.END_PORTAL, Material.END_GATEWAY);
+    private static final Set<Material> PLANTS = EnumSet.of(Material.SHORT_GRASS, Material.TALL_GRASS,
+            Material.FERN, Material.LARGE_FERN, Material.DEAD_BUSH, Material.DANDELION, Material.POPPY,
+            Material.BLUE_ORCHID, Material.ALLIUM, Material.AZURE_BLUET, Material.RED_TULIP,
+            Material.ORANGE_TULIP, Material.WHITE_TULIP, Material.PINK_TULIP, Material.OXEYE_DAISY,
+            Material.CORNFLOWER, Material.LILY_OF_THE_VALLEY);
     private final JavaPlugin plugin;
     private final Executor mainThread;
     private final Set<Chunk> tickets = new HashSet<>();
@@ -48,6 +53,24 @@ public final class SafeDestinations implements AutoCloseable {
 
     private List<Location> find(Location spawn, Settings settings) {
         if (closed) throw new IllegalStateException("Destination loading cancelled.");
+        List<Location> candidates = candidates(spawn, settings);
+        if (candidates.isEmpty()) throw new IllegalArgumentException("No safe landing positions near the spawn. Build a flat platform with two air blocks above it.");
+        candidates.sort(Comparator.comparingDouble(location -> location.distanceSquared(spawn)));
+        return candidates;
+    }
+
+    /** True only if the chunks around the spawn are loaded and hold no safe spot. */
+    public static boolean noSpotNear(Location spawn, Settings settings) {
+        int reach = settings.spreadRadius() + 2;
+        for (int x = (spawn.getBlockX() - reach) >> 4; x <= (spawn.getBlockX() + reach) >> 4; x++) {
+            for (int z = (spawn.getBlockZ() - reach) >> 4; z <= (spawn.getBlockZ() + reach) >> 4; z++) {
+                if (!spawn.getWorld().isChunkLoaded(x, z)) return false;
+            }
+        }
+        return candidates(spawn, settings).isEmpty();
+    }
+
+    private static List<Location> candidates(Location spawn, Settings settings) {
         List<Location> candidates = new ArrayList<>();
         int radius = settings.spreadRadius();
         for (int x = -radius; x <= radius; x++) {
@@ -65,8 +88,6 @@ public final class SafeDestinations implements AutoCloseable {
                 }
             }
         }
-        if (candidates.isEmpty()) throw new IllegalArgumentException("No safe landing positions near the spawn. Build a flat platform with two air blocks above it.");
-        candidates.sort(Comparator.comparingDouble(location -> location.distanceSquared(spawn)));
         return candidates;
     }
 
@@ -84,9 +105,11 @@ public final class SafeDestinations implements AutoCloseable {
                 if (!checkBlocks) continue;
                 int floorY = location.getBlockY() - 1;
                 Block floor = world.getBlockAt(x, floorY, z);
-                if (!floor.getType().isOccluding() || !floor.getType().isSolid() || HAZARDS.contains(floor.getType())) return false;
+                if (!floor.getType().isSolid() || HAZARDS.contains(floor.getType())) return false;
+                if (!floor.getType().isOccluding() && !fullTop(floor)) return false;
                 for (int y = location.getBlockY(); y <= (int) Math.floor(location.getY() + 1.8); y++) {
-                    if (!world.getBlockAt(x, y, z).isEmpty()) return false;
+                    Block body = world.getBlockAt(x, y, z);
+                    if (!body.isEmpty() && !PLANTS.contains(body.getType())) return false;
                 }
                 for (int ox = -1; ox <= 1; ox++) {
                     for (int oz = -1; oz <= 1; oz++) {
@@ -99,6 +122,12 @@ public final class SafeDestinations implements AutoCloseable {
             }
         }
         return true;
+    }
+
+    // Glass, leaves and upper slabs do not occlude but can be stood on.
+    private static boolean fullTop(Block block) {
+        return block.getCollisionShape().getBoundingBoxes().stream().anyMatch(box -> box.getMaxY() == 1
+                && box.getMinX() == 0 && box.getMaxX() == 1 && box.getMinZ() == 0 && box.getMaxZ() == 1);
     }
 
     @Override

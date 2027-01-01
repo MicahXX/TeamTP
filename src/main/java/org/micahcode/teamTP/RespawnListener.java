@@ -22,6 +22,7 @@ public final class RespawnListener implements Listener {
         if (spawns == null) return;
         try {
             plugin.teams().membership(event.getPlayer(), settings)
+                    .filter(team -> !spawns.missing(team))
                     .ifPresent(team -> event.setRespawnLocation(spawns.get(team)));
         } catch (IllegalArgumentException error) {
             plugin.getLogger().warning("Using normal respawn for " + event.getPlayer().getName()
