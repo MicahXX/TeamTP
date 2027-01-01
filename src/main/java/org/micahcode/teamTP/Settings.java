@@ -9,7 +9,7 @@ public record Settings(List<Team> teams, int startsPerTick, int concurrentTelepo
                        int concurrentSaves, int timeoutSeconds, int spreadRadius,
                        int verticalSearch, boolean safeLocations, boolean generateChunks,
                        boolean skipSpectators, String exemptPermission, boolean notifyPlayers,
-                       boolean respawnAtTeamSpawn) {
+                       boolean respawnAtTeamSpawn, boolean assignOnJoin, boolean friendlyFire) {
 
     public static Settings parse(YamlConfiguration config) {
         ConfigurationSection section = config.getConfigurationSection("teams");
@@ -40,7 +40,8 @@ public record Settings(List<Team> teams, int startsPerTick, int concurrentTelepo
                 integer(config, "teleport.vertical-search", 0, 4),
                 bool(config, "teleport.safe-locations"), bool(config, "teleport.generate-chunks"),
                 bool(config, "distribution.skip-spectators"), exempt,
-                bool(config, "distribution.notify-players"), bool(config, "respawn.at-team-spawn"));
+                bool(config, "distribution.notify-players"), bool(config, "respawn.at-team-spawn"),
+                bool(config, "distribution.assign-on-join"), bool(config, "pvp.friendly-fire"));
     }
 
     private static int integer(YamlConfiguration config, String path, int min, int max) {

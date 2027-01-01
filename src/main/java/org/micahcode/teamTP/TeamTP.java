@@ -6,6 +6,7 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.plugin.java.JavaPlugin;
 
+import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
@@ -37,32 +38,44 @@ public final class TeamTP extends JavaPlugin {
             jobs = new JobRunner(this);
             distribution = new DistributionService(teams, jobs, mainThread);
             teleports = new TeleportService(this, teams, jobs, mainThread);
+            messages = new Messages(defaultConfig());
             TeamCommand handler = new TeamCommand(this);
             Objects.requireNonNull(getCommand("team")).setExecutor(handler);
             Objects.requireNonNull(getCommand("team")).setTabCompleter(handler);
-            loadSettings(getServer().getConsoleSender());
             getServer().getPluginManager().registerEvents(new RespawnListener(this), this);
+            getServer().getPluginManager().registerEvents(new JoinListener(this), this);
+            getServer().getPluginManager().registerEvents(new FriendlyFireListener(this), this);
         } catch (Exception error) {
-            getLogger().log(Level.SEVERE, "TeamTP startup failed; fix configuration/dependencies and restart.", error);
+            getLogger().log(Level.SEVERE, "TeamTP startup failed; fix the dependencies and restart.", error);
             getServer().getPluginManager().disablePlugin(this);
+            return;
+        }
+        try {
+            loadSettings(getServer().getConsoleSender());
+        } catch (Exception error) {
+            getLogger().log(Level.SEVERE, "Could not load config.yml or spawns.yml. Fix the file and run /team reload.", error);
+        }
+    }
+
+    private YamlConfiguration defaultConfig() throws IOException {
+        try (InputStreamReader reader = new InputStreamReader(Objects.requireNonNull(getResource("config.yml")), StandardCharsets.UTF_8)) {
+            return YamlConfiguration.loadConfiguration(reader);
         }
     }
 
     public void loadSettings(CommandSender sender) throws Exception {
+        saveDefaultConfig();
         YamlConfiguration candidate = new YamlConfiguration();
         candidate.load(new java.io.File(getDataFolder(), "config.yml"));
-        try (InputStreamReader reader = new InputStreamReader(Objects.requireNonNull(getResource("config.yml")), StandardCharsets.UTF_8)) {
-            YamlConfiguration defaults = YamlConfiguration.loadConfiguration(reader);
-            defaults.set("teams", null);
-            candidate.setDefaults(defaults);
-        }
+        YamlConfiguration defaults = defaultConfig();
+        defaults.set("teams", null);
+        candidate.setDefaults(defaults);
         Settings nextSettings = Settings.parse(candidate);
         for (String key : Objects.requireNonNull(candidate.getConfigurationSection("messages")).getKeys(false)) {
             if (!candidate.isString("messages." + key)) throw new IllegalArgumentException("messages." + key + " must be text.");
         }
         Messages nextMessages = new Messages(candidate);
         SpawnStore nextSpawns = new SpawnStore(getDataFolder().toPath().resolve("spawns.yml"));
-        if (messages == null) messages = nextMessages;
         jobs.start("configuration", sender, messages, nextSettings, List.of("LuckPerms groups"), 1,
                 ignored -> teams.prepare(nextSettings).thenApply(result -> true), success -> {
                     if (success) {
