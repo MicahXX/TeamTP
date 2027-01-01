@@ -8,6 +8,8 @@ each team and teleport them through a bounded asynchronous queue. Four teams are
 | Command | Action |
 | --- | --- |
 | `/team distribute` | Randomize and balance eligible online players across all configured teams |
+| `/team set <player> <team>` | Put one online player in a team |
+| `/team remove <player>` | Take an online player out of their team |
 | `/team setspawn <team>` | Save your world, exact position, yaw and pitch |
 | `/team setspawn <team> <world> <x> <y> <z> [yaw pitch]` | Set a destination from console or in game (the world must be loaded) |
 | `/team tp <team>` | Teleport one team's eligible online players |
@@ -21,3 +23,13 @@ each team and teleport them through a bounded asynchronous queue. Four teams are
 | `/team reload` | Validate settings and spawns, initialize groups, then apply the configuration |
 
 All commands require `team.admin` (operators have it by default). Use `/teamtp` if `/team` conflicts with another command. Console must supply coordinates for temporary teleports.
+
+## Settings
+
+Run `/team reload` after changing `config.yml`.
+
+- `distribution.assign-on-join` (default `false`): players who join without a team get the one with the fewest online players.
+- `pvp.friendly-fire` (default `true`): set to `false` so players of the same team can't hurt each other with hits, arrows or other projectiles.
+- `respawn.at-team-spawn` (default `true`): players respawn at their team's spawn after death, if one is set.
+
+Safe landings accept full blocks, including glass, leaves and upper slabs, and ignore short grass, ferns and flowers.

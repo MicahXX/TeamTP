@@ -4,13 +4,14 @@ import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.command.*;
+import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.entity.Player;
 
 import java.util.*;
 import java.util.logging.Level;
 
 public final class TeamCommand implements TabExecutor {
-    private static final List<String> SUBCOMMANDS = List.of("help", "distribute", "setspawn", "tp", "tphere", "list", "status", "cancel", "reload");
+    private static final List<String> SUBCOMMANDS = List.of("help", "distribute", "set", "remove", "setspawn", "tp", "tphere", "list", "status", "cancel", "reload");
     private final TeamTP plugin;
 
     public TeamCommand(TeamTP plugin) { this.plugin = plugin; }
@@ -21,7 +22,7 @@ public final class TeamCommand implements TabExecutor {
         if (!sender.hasPermission("team.admin")) { messages.send(sender, "no-permission"); return true; }
         String action = args.length == 0 ? "help" : args[0].toLowerCase(Locale.ROOT);
         try {
-            if (action.equals("help")) { messages.send(sender, "help"); sender.sendMessage("/teamtp tphere <team|all> [world x y z [yaw pitch]] - teleport without changing spawns"); return true; }
+            if (action.equals("help")) { help(sender, messages); return true; }
             if (action.equals("status") && args.length == 1) {
                 if (plugin.jobs().busy()) plugin.jobs().status(sender);
                 else messages.send(sender, "idle");
@@ -41,6 +42,7 @@ public final class TeamCommand implements TabExecutor {
                     require(args.length == 1);
                     plugin.distribution().distribute(sender, plugin.settings(), messages);
                 }
+                case "set", "remove" -> move(sender, action, args);
                 case "setspawn" -> setSpawn(sender, args);
                 case "tp" -> {
                     require(args.length == 2 || args.length == 6 || args.length == 8);
@@ -52,15 +54,46 @@ public final class TeamCommand implements TabExecutor {
                     plugin.teleports().teleportTo(sender, args[1], plugin.settings(), messages, destination(sender, args));
                 }
                 case "list" -> { require(args.length == 1); list(sender); }
-                default -> messages.send(sender, "help");
+                default -> help(sender, messages);
             }
         } catch (IllegalArgumentException error) {
             messages.send(sender, "error", "reason", error.getMessage());
+        } catch (InvalidConfigurationException error) {
+            plugin.getLogger().log(Level.WARNING, "Command failed: " + action, error);
+            messages.send(sender, "error", "reason", "config.yml or spawns.yml has a mistake, see the console. Nothing changed.");
         } catch (Exception error) {
             plugin.getLogger().log(Level.WARNING, "Command failed: " + action, error);
             messages.send(sender, "error", "reason", "Could not complete the command; check the console. Existing configuration was retained.");
         }
         return true;
+    }
+
+    private void help(CommandSender sender, Messages messages) {
+        messages.send(sender, "help");
+        messages.send(sender, "help-more");
+    }
+
+    private void move(CommandSender sender, String action, String[] args) {
+        boolean remove = action.equals("remove");
+        require(args.length == (remove ? 2 : 3));
+        Player player = Bukkit.getPlayerExact(args[1]);
+        if (player == null) throw new IllegalArgumentException("Player is not online: " + args[1]);
+        Settings settings = plugin.settings();
+        Messages messages = plugin.messages();
+        Team team = remove ? null : settings.team(args[2]);
+        (remove ? plugin.teams().remove(player, settings) : plugin.teams().assign(player, team, settings)).whenComplete((saved, error) -> {
+            if (error != null) {
+                plugin.getLogger().log(Level.WARNING, "Could not save the team of " + player.getName(), error);
+                messages.send(sender, "set-failed", "player", player.getName());
+                return;
+            }
+            if (remove) {
+                messages.send(sender, "removed", "player", player.getName());
+                return;
+            }
+            messages.send(sender, "set", "player", player.getName(), "team", team.displayName());
+            if (settings.notifyPlayers()) messages.send(player, "assigned", "team", team.displayName());
+        });
     }
 
     private void setSpawn(CommandSender sender, String[] args) throws Exception {
@@ -69,21 +102,32 @@ public final class TeamCommand implements TabExecutor {
         Location location = destination(sender, args);
         plugin.spawns().save(team, location);
         plugin.messages().send(sender, "spawn-set", "team", team.displayName(), "location", format(location));
+        if (plugin.settings().safeLocations() && SafeDestinations.noSpotNear(location, plugin.settings())) {
+            plugin.messages().send(sender, "spawn-unsafe");
+        }
     }
 
     private Location destination(CommandSender sender, String[] args) {
         Location location;
         if (args.length == 2) {
-            if (!(sender instanceof Player player)) throw new IllegalArgumentException("Console: /teamtp tphere <team|all> <world> <x> <y> <z> [yaw pitch]");
+            if (!(sender instanceof Player player)) throw new IllegalArgumentException("From the console, add a world and coordinates. See /team help.");
             location = player.getLocation();
         } else {
             World world = Bukkit.getWorld(args[2]);
             if (world == null) throw new IllegalArgumentException("World is not loaded: " + args[2]);
-            location = new Location(world, Double.parseDouble(args[3]), Double.parseDouble(args[4]), Double.parseDouble(args[5]),
-                    args.length == 8 ? Float.parseFloat(args[6]) : 0, args.length == 8 ? Float.parseFloat(args[7]) : 0);
+            location = new Location(world, number(args[3]), number(args[4]), number(args[5]),
+                    args.length == 8 ? (float) number(args[6]) : 0, args.length == 8 ? (float) number(args[7]) : 0);
         }
         SpawnStore.validate(location);
         return location;
+    }
+
+    private double number(String text) {
+        try {
+            return Double.parseDouble(text);
+        } catch (NumberFormatException error) {
+            throw new IllegalArgumentException("Not a number: " + text);
+        }
     }
 
     private void list(CommandSender sender) {
@@ -124,6 +168,10 @@ public final class TeamCommand implements TabExecutor {
         else if (args.length == 2 && plugin.settings() != null && (args[0].equalsIgnoreCase("tp") || args[0].equalsIgnoreCase("tphere") || args[0].equalsIgnoreCase("setspawn"))) {
             plugin.settings().teams().forEach(team -> options.add(team.id()));
             if (args[0].equalsIgnoreCase("tp") || args[0].equalsIgnoreCase("tphere")) options.add("all");
+        } else if (args.length == 2 && (args[0].equalsIgnoreCase("set") || args[0].equalsIgnoreCase("remove"))) {
+            Bukkit.getOnlinePlayers().forEach(player -> options.add(player.getName()));
+        } else if (args.length == 3 && args[0].equalsIgnoreCase("set") && plugin.settings() != null) {
+            plugin.settings().teams().forEach(team -> options.add(team.id()));
         } else if (args.length == 3 && List.of("setspawn", "tp", "tphere").contains(args[0].toLowerCase(Locale.ROOT))) Bukkit.getWorlds().forEach(world -> options.add(world.getName()));
         String partial = args[args.length - 1].toLowerCase(Locale.ROOT);
         return options.stream().filter(option -> option.toLowerCase(Locale.ROOT).startsWith(partial)).toList();
