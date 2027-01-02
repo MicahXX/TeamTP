@@ -22,6 +22,8 @@ public final class FriendlyFireListener implements Listener {
         if (settings == null || settings.friendlyFire() || !(event.getEntity() instanceof Player victim)) return;
         Entity damager = event.getDamager();
         Object source = damager instanceof Projectile projectile ? projectile.getShooter() : damager;
+        // TNT, end crystals and potion clouds are the damager themselves.
+        if (!(source instanceof Player)) source = event.getDamageSource().getCausingEntity();
         if (!(source instanceof Player attacker) || attacker.equals(victim)) return;
         try {
             Optional<Team> team = plugin.teams().membership(victim, settings);

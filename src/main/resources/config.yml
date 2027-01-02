@@ -47,7 +47,7 @@ respawn:
   at-team-spawn: true
 
 pvp:
-  # false stops players of the same team from hurting each other
+  # false stops players of the same team from hurting each other, also with arrows, potions, TNT and end crystals
   friendly-fire: true
 
 # modify the tp
@@ -75,9 +75,16 @@ messages:
     &b/team tphere <team|all> [world x y z [yaw pitch]] &7- teleport without changing spawns
     &b/team set <player> <team> &7- put one player in a team
     &b/team remove <player> &7- take a player out of their team
+  help-teams: |-
+    &b/team list <team> &7- show who is online in one team
+    &b/team clear &7- take everyone out of their team, also offline players
   set: '&a{player} is now in {team}&a.'
   removed: '&a{player} is no longer in a team.'
   set-failed: '&cCould not save the team of {player}. Check the console.'
+  clear-confirm: '&eThis takes everyone out of their team, also offline players, and cannot be undone. Type &f/team clear confirm&e to do it.'
+  cleared: '&aNobody is in a team anymore.'
+  clear-nobody: '&7Nobody is in a team.'
+  clear-failed: '&cSome players could not be taken out of their team. Check the console and try again.'
   spawn-unsafe: '&eNo safe landing spot here, /team tp would fail. Build a flat floor with two air blocks above it.'
   busy: '&eA job is active. Use /team status or /team cancel and wait for it to finish.'
   idle: '&7No job is active.'
@@ -95,4 +102,5 @@ messages:
   preflight-failed: '&cDestination preparation failed/cancelled. No players were teleported. Check the console and spawns.'
   shared-landings: '&e{team}&e has {spots} safe landing spots; some players will share spots.'
   team-info: '&f{id}: {team}&7 | group={group} | online={count} | spawn={spawn}'
+  team-members: '{team}&7 ({count} online): &f{players}'
   unassigned: '&7Unassigned online: {count}. Invalid team memberships: {invalid}.'
