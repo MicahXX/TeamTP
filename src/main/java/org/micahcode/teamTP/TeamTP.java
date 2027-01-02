@@ -36,7 +36,7 @@ public final class TeamTP extends JavaPlugin {
             };
             teams = new LuckPermsTeams(api);
             jobs = new JobRunner(this);
-            distribution = new DistributionService(teams, jobs, mainThread);
+            distribution = new DistributionService(this, teams, jobs, mainThread);
             teleports = new TeleportService(this, teams, jobs, mainThread);
             messages = new Messages(defaultConfig());
             TeamCommand handler = new TeamCommand(this);

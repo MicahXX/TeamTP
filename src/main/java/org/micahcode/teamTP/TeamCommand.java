@@ -11,7 +11,7 @@ import java.util.*;
 import java.util.logging.Level;
 
 public final class TeamCommand implements TabExecutor {
-    private static final List<String> SUBCOMMANDS = List.of("help", "distribute", "set", "remove", "setspawn", "tp", "tphere", "list", "status", "cancel", "reload");
+    private static final List<String> SUBCOMMANDS = List.of("help", "distribute", "set", "remove", "clear", "setspawn", "tp", "tphere", "list", "status", "cancel", "reload");
     private final TeamTP plugin;
 
     public TeamCommand(TeamTP plugin) { this.plugin = plugin; }
@@ -43,6 +43,11 @@ public final class TeamCommand implements TabExecutor {
                     plugin.distribution().distribute(sender, plugin.settings(), messages);
                 }
                 case "set", "remove" -> move(sender, action, args);
+                case "clear" -> {
+                    require(args.length == 1 || args.length == 2 && args[1].equalsIgnoreCase("confirm"));
+                    if (args.length == 1) messages.send(sender, "clear-confirm");
+                    else plugin.distribution().clear(sender, plugin.settings(), messages);
+                }
                 case "setspawn" -> setSpawn(sender, args);
                 case "tp" -> {
                     require(args.length == 2 || args.length == 6 || args.length == 8);
@@ -53,7 +58,11 @@ public final class TeamCommand implements TabExecutor {
                     require(args.length == 2 || args.length == 6 || args.length == 8);
                     plugin.teleports().teleportTo(sender, args[1], plugin.settings(), messages, destination(sender, args));
                 }
-                case "list" -> { require(args.length == 1); list(sender); }
+                case "list" -> {
+                    require(args.length <= 2);
+                    if (args.length == 1) list(sender);
+                    else members(sender, plugin.settings().team(args[1]));
+                }
                 default -> help(sender, messages);
             }
         } catch (IllegalArgumentException error) {
@@ -71,6 +80,7 @@ public final class TeamCommand implements TabExecutor {
     private void help(CommandSender sender, Messages messages) {
         messages.send(sender, "help");
         messages.send(sender, "help-more");
+        messages.send(sender, "help-teams");
     }
 
     private void move(CommandSender sender, String action, String[] args) {
@@ -151,6 +161,20 @@ public final class TeamCommand implements TabExecutor {
         plugin.messages().send(sender, "unassigned", "count", unassigned, "invalid", invalid);
     }
 
+    private void members(CommandSender sender, Team team) {
+        List<String> names = new ArrayList<>();
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            try {
+                if (plugin.teams().membership(player, plugin.settings()).filter(team::equals).isPresent()) names.add(player.getName());
+            } catch (IllegalArgumentException ignored) {
+                // /team list counts broken memberships.
+            }
+        }
+        names.sort(String.CASE_INSENSITIVE_ORDER);
+        plugin.messages().send(sender, "team-members", "team", team.displayName(), "count", names.size(),
+                "players", names.isEmpty() ? "-" : String.join(", ", names));
+    }
+
     private String format(Location location) {
         return String.format(Locale.ROOT, "%s %.2f %.2f %.2f (yaw %.1f, pitch %.1f)", location.getWorld().getName(),
                 location.getX(), location.getY(), location.getZ(), location.getYaw(), location.getPitch());
@@ -165,11 +189,13 @@ public final class TeamCommand implements TabExecutor {
         if (!sender.hasPermission("team.admin") || args.length == 0) return List.of();
         List<String> options = new ArrayList<>();
         if (args.length == 1) options.addAll(SUBCOMMANDS);
-        else if (args.length == 2 && plugin.settings() != null && (args[0].equalsIgnoreCase("tp") || args[0].equalsIgnoreCase("tphere") || args[0].equalsIgnoreCase("setspawn"))) {
+        else if (args.length == 2 && plugin.settings() != null && (args[0].equalsIgnoreCase("tp") || args[0].equalsIgnoreCase("tphere") || args[0].equalsIgnoreCase("setspawn") || args[0].equalsIgnoreCase("list"))) {
             plugin.settings().teams().forEach(team -> options.add(team.id()));
             if (args[0].equalsIgnoreCase("tp") || args[0].equalsIgnoreCase("tphere")) options.add("all");
         } else if (args.length == 2 && (args[0].equalsIgnoreCase("set") || args[0].equalsIgnoreCase("remove"))) {
             Bukkit.getOnlinePlayers().forEach(player -> options.add(player.getName()));
+        } else if (args.length == 2 && args[0].equalsIgnoreCase("clear")) {
+            options.add("confirm");
         } else if (args.length == 3 && args[0].equalsIgnoreCase("set") && plugin.settings() != null) {
             plugin.settings().teams().forEach(team -> options.add(team.id()));
         } else if (args.length == 3 && List.of("setspawn", "tp", "tphere").contains(args[0].toLowerCase(Locale.ROOT))) Bukkit.getWorlds().forEach(world -> options.add(world.getName()));

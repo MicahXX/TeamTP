@@ -3,6 +3,7 @@ package org.micahcode.teamTP;
 import net.luckperms.api.LuckPerms;
 import net.luckperms.api.model.user.User;
 import net.luckperms.api.node.Node;
+import net.luckperms.api.node.matcher.NodeMatcher;
 import net.luckperms.api.node.types.InheritanceNode;
 import org.bukkit.entity.Player;
 
@@ -43,6 +44,24 @@ public final class LuckPermsTeams {
 
     public CompletableFuture<Boolean> remove(Player player, Settings settings) {
         return replace(player, null, settings);
+    }
+
+    /** Everyone in a team, including players who are offline. */
+    public CompletableFuture<Set<UUID>> members(Settings settings) {
+        CompletableFuture<Set<UUID>> future = CompletableFuture.completedFuture(new HashSet<>());
+        for (Team team : settings.teams()) {
+            NodeMatcher<Node> inTeam = NodeMatcher.key("group." + team.group());
+            future = future.thenCombine(api.getUserManager().searchAll(inTeam), (all, found) -> {
+                all.addAll(found.keySet());
+                return all;
+            });
+        }
+        return future;
+    }
+
+    public CompletableFuture<Boolean> clear(UUID player, Settings settings) {
+        return api.getUserManager().modifyUser(player, user -> user.data().clear(node -> isTeamNode(node, settings)))
+                .thenApply(ignored -> true);
     }
 
     private CompletableFuture<Boolean> replace(Player player, InheritanceNode replacement, Settings settings) {
