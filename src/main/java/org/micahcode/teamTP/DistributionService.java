@@ -3,17 +3,21 @@ package org.micahcode.teamTP;
 import org.bukkit.Bukkit;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
+import org.bukkit.plugin.java.JavaPlugin;
 
 import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.Executor;
+import java.util.logging.Level;
 
 public final class DistributionService {
+    private final JavaPlugin plugin;
     private final LuckPermsTeams teams;
     private final JobRunner jobs;
     private final Executor mainThread;
 
-    public DistributionService(LuckPermsTeams teams, JobRunner jobs, Executor mainThread) {
+    public DistributionService(JavaPlugin plugin, LuckPermsTeams teams, JobRunner jobs, Executor mainThread) {
+        this.plugin = plugin;
         this.teams = teams;
         this.jobs = jobs;
         this.mainThread = mainThread;
@@ -36,5 +40,22 @@ public final class DistributionService {
         }, success -> {
             messages.send(sender, success ? "balanced" : "partial-distribution");
         });
+    }
+
+    public void clear(CommandSender sender, Settings settings, Messages messages) {
+        teams.members(settings).whenCompleteAsync((players, error) -> {
+            if (error != null) {
+                plugin.getLogger().log(Level.WARNING, "Could not look up who is in a team", error);
+                messages.send(sender, "clear-failed");
+            } else if (players.isEmpty()) {
+                messages.send(sender, "clear-nobody");
+            } else if (jobs.busy()) {
+                messages.send(sender, "busy");
+            } else {
+                jobs.start("clearing teams", sender, messages, settings, players, settings.concurrentSaves(),
+                        player -> teams.clear(player, settings),
+                        success -> messages.send(sender, success ? "cleared" : "clear-failed"));
+            }
+        }, mainThread);
     }
 }
